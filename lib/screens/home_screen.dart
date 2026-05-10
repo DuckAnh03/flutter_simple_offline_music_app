@@ -13,7 +13,7 @@ class HomeScreen extends StatefulWidget {
   _HomeScreenState createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final PlaylistService _playlistService = PlaylistService();
   final PermissionService _permissionService = PermissionService();
 
@@ -24,62 +24,84 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    // Lắng nghe khi user quay lại từ Settings
+    WidgetsBinding.instance.addObserver(this);
     _initializeApp();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Tự động kiểm tra lại quyền khi user quay lại app từ Settings
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_hasPermission) {
+      _initializeApp();
+    }
+  }
+
   Future<void> _initializeApp() async {
-    // Request permissions
-    _hasPermission = await _permissionService.requestStoragePermission();
+    setState(() => _isLoading = true);
+
+    // FIX: dùng requestMusicPermission() thay vì requestStoragePermission()
+    // để tự động chọn đúng permission theo phiên bản Android
+    _hasPermission = await _permissionService.requestMusicPermission();
 
     if (_hasPermission) {
-      // On Android 13+, also request audio permission
-      await _permissionService.requestAudioPermission();
       await _loadSongs();
     }
 
-    setState(() {
-      _isLoading = false;
-    });
+    if (mounted) {
+      setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _loadSongs() async {
     try {
       final songs = await _playlistService.getAllSongs();
-      setState(() {
-        _songs = songs;
-      });
+      if (mounted) {
+        setState(() => _songs = songs);
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Lỗi khi tải bài hát: $e')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lỗi khi tải bài hát: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Color(0xFF191414),
+      backgroundColor: const Color(0xFF191414),
       body: SafeArea(
         child: Column(
           children: [
-            // App Bar
             _buildAppBar(),
-
-            // Content
             Expanded(
               child: _isLoading
-                  ? Center(child: CircularProgressIndicator(color: Color(0xFF1DB954)))
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF1DB954),
+                      ),
+                    )
                   : !_hasPermission
-                      ? _buildPermissionDenied()
-                      : _songs.isEmpty
-                          ? _buildNoSongs()
-                          : _buildSongList(),
+                  ? _buildPermissionDenied()
+                  : _songs.isEmpty
+                  ? _buildNoSongs()
+                  : _buildSongList(),
             ),
-
-            // Mini Player
             Consumer<AudioProvider>(
               builder: (context, provider, child) {
-                if (provider.currentSong == null) return SizedBox.shrink();
+                if (provider.currentSong == null)
+                  return const SizedBox.shrink();
                 return MiniPlayer();
               },
             ),
@@ -91,11 +113,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildAppBar() {
     return Padding(
-      padding: EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
+          const Text(
             'Nhạc của tôi',
             style: TextStyle(
               color: Colors.white,
@@ -104,10 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.search, color: Colors.white),
-            onPressed: () {
-              // Navigate to search screen
-            },
+            icon: const Icon(Icons.search, color: Colors.white),
+            onPressed: () {},
           ),
         ],
       ),
@@ -115,52 +135,83 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSongList() {
-    return ListView.builder(
-      itemCount: _songs.length,
-      itemBuilder: (context, index) {
-        final song = _songs[index];
-        return SongTile(
-          song: song,
-          onTap: () {
-            context.read<AudioProvider>().setPlaylist(_songs, index);
-          },
-        );
-      },
+    return RefreshIndicator(
+      color: const Color(0xFF1DB954),
+      onRefresh: _loadSongs,
+      child: ListView.builder(
+        itemCount: _songs.length,
+        itemBuilder: (context, index) {
+          final song = _songs[index];
+          return SongTile(
+            song: song,
+            onTap: () {
+              context.read<AudioProvider>().setPlaylist(_songs, index);
+            },
+          );
+        },
+      ),
     );
   }
 
   Widget _buildPermissionDenied() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.music_off, size: 80, color: Colors.grey),
-          SizedBox(height: 20),
-          Text(
-            'Yêu cầu quyền truy cập',
-            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          SizedBox(height: 10),
-          Text(
-            'Vui lòng cấp quyền bộ nhớ để truy cập nhạc',
-            style: TextStyle(color: Colors.grey),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 20),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Color(0xFF1DB954),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.music_off, size: 80, color: Colors.grey),
+            const SizedBox(height: 20),
+            const Text(
+              'Yêu cầu quyền truy cập nhạc',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
               ),
+              textAlign: TextAlign.center,
             ),
-            onPressed: () async {
-              await openAppSettings();
-            },
-            child: Text('Mở Cài đặt'),
-          ),
-        ],
+            const SizedBox(height: 10),
+            const Text(
+              'Vui lòng cấp quyền truy cập bộ nhớ/nhạc trong Cài đặt ứng dụng',
+              style: TextStyle(color: Colors.grey),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            // Nút thử lại (không cần mở Settings)
+            OutlinedButton.icon(
+              icon: const Icon(Icons.refresh, color: Color(0xFF1DB954)),
+              label: const Text(
+                'Thử lại',
+                style: TextStyle(color: Color(0xFF1DB954)),
+              ),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFF1DB954)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              onPressed: _initializeApp,
+            ),
+            const SizedBox(height: 12),
+            // Nút mở Settings nếu bị từ chối vĩnh viễn
+            ElevatedButton.icon(
+              icon: const Icon(Icons.settings),
+              label: const Text('Mở Cài đặt'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1DB954),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                ),
+              ),
+              onPressed: () async {
+                await openAppSettings();
+                // Sau khi quay lại sẽ tự kiểm tra nhờ WidgetsBindingObserver
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -170,16 +221,30 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.music_note, size: 80, color: Colors.grey),
-          SizedBox(height: 20),
-          Text(
+          const Icon(Icons.music_note, size: 80, color: Colors.grey),
+          const SizedBox(height: 20),
+          const Text(
             'Không tìm thấy nhạc',
-            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          SizedBox(height: 10),
-          Text(
-            'Hãy thêm nhạc vào thiết bị của bạn',
+          const SizedBox(height: 10),
+          const Text(
+            'Hãy thêm file nhạc vào thiết bị của bạn',
             style: TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 20),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.refresh),
+            label: const Text('Tải lại'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1DB954),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _loadSongs,
           ),
         ],
       ),

@@ -20,20 +20,25 @@ class AudioProvider extends ChangeNotifier {
   // Getters
   List<SongModel> get playlist => _playlist;
   int get currentIndex => _currentIndex;
-  SongModel? get currentSong => _playlist.isEmpty ? null : _playlist[_currentIndex];
+  SongModel? get currentSong =>
+      _playlist.isEmpty ? null : _playlist[_currentIndex];
   bool get isShuffleEnabled => _isShuffleEnabled;
   LoopMode get loopMode => _loopMode;
 
   Stream<Duration> get positionStream => _audioService.positionStream;
   Stream<Duration?> get durationStream => _audioService.durationStream;
   Stream<bool> get playingStream => _audioService.playingStream;
-  Stream<PlaybackState> get playbackStateStream => _audioService.playbackStateStream;
+  // FIX: dùng PlaybackState từ audio_player_service (không phải just_audio)
+  Stream<PlaybackState> get playbackStateStream =>
+      _audioService.playbackStateStream;
 
   // Initialize
   Future<void> _init() async {
     _isShuffleEnabled = await _storageService.getShuffleState();
     final repeatMode = await _storageService.getRepeatMode();
-    _loopMode = LoopMode.values[repeatMode];
+    // FIX: clamp index để tránh lỗi nếu stored value không hợp lệ
+    final safeRepeatMode = repeatMode.clamp(0, LoopMode.values.length - 1);
+    _loopMode = LoopMode.values[safeRepeatMode];
     await _audioService.setLoopMode(_loopMode);
 
     final volume = await _storageService.getVolume();
@@ -42,8 +47,9 @@ class AudioProvider extends ChangeNotifier {
 
   // Set playlist
   Future<void> setPlaylist(List<SongModel> songs, int startIndex) async {
+    if (songs.isEmpty) return; // FIX: guard empty list
     _playlist = songs;
-    _currentIndex = startIndex;
+    _currentIndex = startIndex.clamp(0, songs.length - 1);
     await _playSongAtIndex(_currentIndex);
     notifyListeners();
   }
@@ -55,9 +61,13 @@ class AudioProvider extends ChangeNotifier {
     _currentIndex = index;
     final song = _playlist[index];
 
-    await _audioService.loadAudio(song.filePath);
-    await _audioService.play();
-    await _storageService.saveLastPlayed(song.id);
+    try {
+      await _audioService.loadAudio(song.filePath);
+      await _audioService.play();
+      await _storageService.saveLastPlayed(song.id);
+    } catch (e) {
+      debugPrint('Error playing song: $e');
+    }
 
     notifyListeners();
   }
@@ -74,6 +84,7 @@ class AudioProvider extends ChangeNotifier {
 
   // Next song
   Future<void> next() async {
+    if (_playlist.isEmpty) return;
     if (_isShuffleEnabled) {
       _currentIndex = _getRandomIndex();
     } else {
@@ -84,13 +95,15 @@ class AudioProvider extends ChangeNotifier {
 
   // Previous song
   Future<void> previous() async {
+    if (_playlist.isEmpty) return;
     if (_audioService.currentPosition.inSeconds > 3) {
       await _audioService.seek(Duration.zero);
     } else {
       if (_isShuffleEnabled) {
         _currentIndex = _getRandomIndex();
       } else {
-        _currentIndex = (_currentIndex - 1 + _playlist.length) % _playlist.length;
+        _currentIndex =
+            (_currentIndex - 1 + _playlist.length) % _playlist.length;
       }
       await _playSongAtIndex(_currentIndex);
     }
@@ -120,6 +133,8 @@ class AudioProvider extends ChangeNotifier {
       case LoopMode.one:
         _loopMode = LoopMode.off;
         break;
+      default:
+        _loopMode = LoopMode.off;
     }
 
     await _audioService.setLoopMode(_loopMode);
@@ -134,10 +149,14 @@ class AudioProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Get random index
+  // Get random index (FIX: tránh trả về index hiện tại nếu có nhiều bài)
   int _getRandomIndex() {
-    final random = DateTime.now().millisecondsSinceEpoch % _playlist.length;
-    return random;
+    if (_playlist.length <= 1) return 0;
+    int randomIndex;
+    do {
+      randomIndex = DateTime.now().millisecondsSinceEpoch % _playlist.length;
+    } while (randomIndex == _currentIndex);
+    return randomIndex;
   }
 
   @override

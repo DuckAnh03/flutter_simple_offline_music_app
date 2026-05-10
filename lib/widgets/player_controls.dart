@@ -19,24 +19,28 @@ class PlayerControls extends StatelessWidget {
               icon: Icon(
                 Icons.shuffle,
                 color: provider.isShuffleEnabled
-                    ? Color(0xFF1DB954)
+                    ? const Color(0xFF1DB954)
                     : Colors.grey,
               ),
               onPressed: () => provider.toggleShuffle(),
             ),
-            SizedBox(width: 40),
+            const SizedBox(width: 40),
             _buildRepeatButton(),
           ],
         ),
 
-        SizedBox(height: 20),
+        const SizedBox(height: 20),
 
         // Main controls
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             IconButton(
-              icon: Icon(Icons.skip_previous, color: Colors.white, size: 40),
+              icon: const Icon(
+                Icons.skip_previous,
+                color: Colors.white,
+                size: 40,
+              ),
               onPressed: () => provider.previous(),
             ),
 
@@ -47,7 +51,7 @@ class PlayerControls extends StatelessWidget {
                 return Container(
                   width: 70,
                   height: 70,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     shape: BoxShape.circle,
                     color: Color(0xFF1DB954),
                   ),
@@ -64,7 +68,7 @@ class PlayerControls extends StatelessWidget {
             ),
 
             IconButton(
-              icon: Icon(Icons.skip_next, color: Colors.white, size: 40),
+              icon: const Icon(Icons.skip_next, color: Colors.white, size: 40),
               onPressed: () => provider.next(),
             ),
           ],
@@ -74,8 +78,9 @@ class PlayerControls extends StatelessWidget {
   }
 
   Widget _buildRepeatButton() {
-    IconData icon;
-    Color color;
+    // FIX: khởi tạo giá trị mặc định để tránh lỗi "must be assigned"
+    IconData icon = Icons.repeat;
+    Color color = Colors.grey;
 
     switch (provider.loopMode) {
       case LoopMode.off:
@@ -84,12 +89,15 @@ class PlayerControls extends StatelessWidget {
         break;
       case LoopMode.all:
         icon = Icons.repeat;
-        color = Color(0xFF1DB954);
+        color = const Color(0xFF1DB954);
         break;
       case LoopMode.one:
         icon = Icons.repeat_one;
-        color = Color(0xFF1DB954);
+        color = const Color(0xFF1DB954);
         break;
+      default:
+        icon = Icons.repeat;
+        color = Colors.grey;
     }
 
     return IconButton(
