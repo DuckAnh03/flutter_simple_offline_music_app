@@ -7,6 +7,7 @@ class SongModel {
   final Duration? duration;
   final String? albumArt;
   final int? fileSize;
+  final int? audioId;
 
   SongModel({
     required this.id,
@@ -17,6 +18,7 @@ class SongModel {
     this.duration,
     this.albumArt,
     this.fileSize,
+    this.audioId,
   });
 
   factory SongModel.fromJson(Map<String, dynamic> json) {
@@ -31,6 +33,7 @@ class SongModel {
           : null,
       albumArt: json['albumArt'],
       fileSize: json['fileSize'],
+      audioId: json['audioId'],
     );
   }
 
@@ -44,10 +47,10 @@ class SongModel {
       'duration': duration?.inMilliseconds,
       'albumArt': albumArt,
       'fileSize': fileSize,
+      'audioId': audioId,
     };
   }
 
-  // Create from AudioQuery
   factory SongModel.fromAudioQuery(dynamic audioModel) {
     return SongModel(
       id: audioModel.id.toString(),
@@ -56,6 +59,7 @@ class SongModel {
       album: audioModel.album,
       filePath: audioModel.data,
       duration: Duration(milliseconds: audioModel.duration ?? 0),
+      audioId: audioModel.id,
     );
   }
 }

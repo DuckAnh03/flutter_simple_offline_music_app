@@ -16,13 +16,16 @@ class PlayerControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             IconButton(
+              tooltip: 'Phát ngẫu nhiên',
               icon: Icon(
                 Icons.shuffle,
                 color: provider.isShuffleEnabled
                     ? const Color(0xFF1DB954)
                     : Colors.grey,
               ),
-              onPressed: () => provider.toggleShuffle(),
+              onPressed: () {
+                provider.toggleShuffle();
+              },
             ),
             const SizedBox(width: 40),
             _buildRepeatButton(),
@@ -36,12 +39,15 @@ class PlayerControls extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             IconButton(
+              tooltip: 'Bài trước',
               icon: const Icon(
                 Icons.skip_previous,
                 color: Colors.white,
                 size: 40,
               ),
-              onPressed: () => provider.previous(),
+              onPressed: () {
+                provider.previous();
+              },
             ),
 
             StreamBuilder<bool>(
@@ -56,20 +62,26 @@ class PlayerControls extends StatelessWidget {
                     color: Color(0xFF1DB954),
                   ),
                   child: IconButton(
+                    tooltip: isPlaying ? 'Tạm dừng' : 'Phát',
                     icon: Icon(
                       isPlaying ? Icons.pause : Icons.play_arrow,
                       color: Colors.white,
                       size: 40,
                     ),
-                    onPressed: () => provider.playPause(),
+                    onPressed: () {
+                      provider.playPause();
+                    },
                   ),
                 );
               },
             ),
 
             IconButton(
+              tooltip: 'Bài tiếp theo',
               icon: const Icon(Icons.skip_next, color: Colors.white, size: 40),
-              onPressed: () => provider.next(),
+              onPressed: () {
+                provider.next();
+              },
             ),
           ],
         ),
@@ -101,8 +113,11 @@ class PlayerControls extends StatelessWidget {
     }
 
     return IconButton(
+      tooltip: 'Lặp lại',
       icon: Icon(icon, color: color),
-      onPressed: () => provider.toggleRepeat(),
+      onPressed: () {
+        provider.toggleRepeat();
+      },
     );
   }
 }

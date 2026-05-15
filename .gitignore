@@ -1,6 +1,8 @@
-.linux/
-.windows/
-.macos/
+# Desktop platforms are ignored because this project targets mobile only.
+linux/
+windows/
+macos/
+web/
 
 # Miscellaneous
 *.class

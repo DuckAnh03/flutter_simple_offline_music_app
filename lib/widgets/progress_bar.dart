@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 class ProgressBar extends StatelessWidget {
   final Duration position;
   final Duration duration;
-  final Function(Duration) onSeek;
+  final ValueChanged<Duration> onSeek;
 
   const ProgressBar({
     super.key,
@@ -14,13 +14,10 @@ class ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // FIX: đảm bảo max > 0 và value không vượt quá max
-    final double maxMs = duration.inMilliseconds.toDouble();
-    final double posMs = position.inMilliseconds.toDouble();
-
-    final double sliderMax = maxMs > 0 ? maxMs : 1.0;
-    // FIX: clamp value trong khoảng [0, max] để tránh crash
-    final double sliderValue = posMs.clamp(0.0, sliderMax);
+    final maxMs = duration.inMilliseconds.toDouble();
+    final posMs = position.inMilliseconds.toDouble();
+    final sliderMax = maxMs > 0 ? maxMs : 1.0;
+    final sliderValue = posMs.clamp(0.0, sliderMax).toDouble();
 
     return Column(
       children: [
@@ -36,16 +33,13 @@ class ProgressBar extends StatelessWidget {
           ),
           child: Slider(
             value: sliderValue,
-            min: 0.0,
+            min: 0,
             max: sliderMax,
             onChanged: maxMs > 0
-                ? (value) {
-                    onSeek(Duration(milliseconds: value.toInt()));
-                  }
-                : null, // disable khi chưa load xong
+                ? (value) => onSeek(Duration(milliseconds: value.toInt()))
+                : null,
           ),
         ),
-
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Row(
@@ -66,10 +60,10 @@ class ProgressBar extends StatelessWidget {
     );
   }
 
-  String _formatDuration(Duration d) {
+  String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
-    final minutes = twoDigits(d.inMinutes.remainder(60));
-    final seconds = twoDigits(d.inSeconds.remainder(60));
+    final minutes = twoDigits(duration.inMinutes.remainder(60));
+    final seconds = twoDigits(duration.inSeconds.remainder(60));
     return '$minutes:$seconds';
   }
 }

@@ -1,10 +1,11 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:on_audio_query/on_audio_query.dart' hide SongModel;
+
 import '../models/song_model.dart';
 
 class PlaylistService {
   final OnAudioQuery _audioQuery = OnAudioQuery();
 
-  // Get all songs from device
   Future<List<SongModel>> getAllSongs() async {
     try {
       final audioList = await _audioQuery.querySongs(
@@ -20,19 +21,16 @@ class PlaylistService {
     }
   }
 
-  // Get songs by artist
   Future<List<SongModel>> getSongsByArtist(String artist) async {
     final allSongs = await getAllSongs();
     return allSongs.where((song) => song.artist == artist).toList();
   }
 
-  // Get songs by album
   Future<List<SongModel>> getSongsByAlbum(String album) async {
     final allSongs = await getAllSongs();
     return allSongs.where((song) => song.album == album).toList();
   }
 
-  // Search songs
   Future<List<SongModel>> searchSongs(String query) async {
     final allSongs = await getAllSongs();
     final lowerQuery = query.toLowerCase();
@@ -42,5 +40,33 @@ class PlaylistService {
           song.artist.toLowerCase().contains(lowerQuery) ||
           (song.album?.toLowerCase().contains(lowerQuery) ?? false);
     }).toList();
+  }
+
+  Future<List<SongModel>> pickAudioFiles() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.audio,
+      allowMultiple: true,
+    );
+
+    if (result == null) return [];
+
+    return result.files
+        .where((file) => file.path != null)
+        .map(
+          (file) => SongModel(
+            id: file.path!,
+            title: _titleFromFileName(file.name),
+            artist: 'Nghệ sĩ không xác định',
+            filePath: file.path!,
+            fileSize: file.size,
+          ),
+        )
+        .toList();
+  }
+
+  String _titleFromFileName(String fileName) {
+    final dotIndex = fileName.lastIndexOf('.');
+    if (dotIndex <= 0) return fileName;
+    return fileName.substring(0, dotIndex);
   }
 }

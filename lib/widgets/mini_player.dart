@@ -1,70 +1,51 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../providers/audio_provider.dart';
 import '../screens/now_playing_screen.dart';
 import '../services/audio_player_service.dart';
+import 'album_art.dart';
 
 class MiniPlayer extends StatelessWidget {
+  const MiniPlayer({super.key});
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => NowPlayingScreen()),
+          MaterialPageRoute(builder: (_) => const NowPlayingScreen()),
         );
       },
       child: Container(
         height: 60,
-        margin: EdgeInsets.all(8),
+        margin: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: Color(0xFF282828),
+          color: const Color(0xFF282828),
           borderRadius: BorderRadius.circular(8),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               blurRadius: 10,
-              offset: Offset(0, -5),
+              offset: const Offset(0, -5),
             ),
           ],
         ),
         child: Consumer<AudioProvider>(
           builder: (context, provider, child) {
             final song = provider.currentSong;
-
-            if (song == null) return SizedBox.shrink();
+            if (song == null) return const SizedBox.shrink();
 
             return Column(
               children: [
-                // Player content
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: [
-                        // Album art
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            color: Colors.grey[800],
-                          ),
-                          child: song.albumArt != null
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: Image.file(
-                                    File(song.albumArt!),
-                                    fit: BoxFit.cover,
-                                  ),
-                                )
-                              : Icon(Icons.music_note, color: Colors.grey),
-                        ),
-
-                        SizedBox(width: 12),
-
-                        // Song info
+                        AlbumArt(song: song, size: 44, borderRadius: 4),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -72,7 +53,7 @@ class MiniPlayer extends StatelessWidget {
                             children: [
                               Text(
                                 song.title,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -81,7 +62,7 @@ class MiniPlayer extends StatelessWidget {
                               ),
                               Text(
                                 song.artist,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   color: Colors.grey,
                                   fontSize: 12,
                                 ),
@@ -91,8 +72,6 @@ class MiniPlayer extends StatelessWidget {
                             ],
                           ),
                         ),
-
-                        // Play/Pause button
                         StreamBuilder<bool>(
                           stream: provider.playingStream,
                           builder: (context, snapshot) {
@@ -103,7 +82,9 @@ class MiniPlayer extends StatelessWidget {
                                 color: Colors.white,
                                 size: 32,
                               ),
-                              onPressed: () => provider.playPause(),
+                              onPressed: () {
+                                provider.playPause();
+                              },
                             );
                           },
                         ),
@@ -111,21 +92,21 @@ class MiniPlayer extends StatelessWidget {
                     ),
                   ),
                 ),
-                
-                // Progress indicator
-                StreamBuilder<PlaybackState>(
+                StreamBuilder<AppPlaybackState>(
                   stream: provider.playbackStateStream,
                   builder: (context, snapshot) {
                     final progress = snapshot.data?.progress ?? 0.0;
                     return ClipRRect(
-                      borderRadius: BorderRadius.only(
+                      borderRadius: const BorderRadius.only(
                         bottomLeft: Radius.circular(8),
                         bottomRight: Radius.circular(8),
                       ),
                       child: LinearProgressIndicator(
-                        value: progress,
+                        value: progress.clamp(0.0, 1.0).toDouble(),
                         backgroundColor: Colors.transparent,
-                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF1DB954)),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          Color(0xFF1DB954),
+                        ),
                         minHeight: 2,
                       ),
                     );
